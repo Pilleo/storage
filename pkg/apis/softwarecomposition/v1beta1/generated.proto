@@ -60,10 +60,52 @@ message CallStack {
   optional CallStackNode root = 1;
 }
 
+// CallStackContext describes the runtime syscall/resource context observed when a call stack fired.
+message CallStackContext {
+  // Syscall is the syscall name associated with this call stack observation.
+  // +optional
+  optional string syscall = 1;
+
+  // Path is the filesystem path accessed by the syscall.
+  // +optional
+  optional string path = 2;
+
+  // OpenFlags is the deduplicated, sorted set of open flags (e.g., "O_RDONLY", "O_CLOEXEC").
+  // +optional
+  // +listType=set
+  repeated string openFlags = 3;
+
+  // NetProto is the network protocol (e.g., "tcp", "udp").
+  // +optional
+  optional string netProto = 4;
+
+  // Endpoint is the network endpoint in "host:port" or "[ipv6]:port" grammar.
+  // +optional
+  optional string endpoint = 5;
+}
+
 message CallStackNode {
   repeated CallStackNode children = 1;
 
   optional StackFrame frame = 2;
+}
+
+// CallStackSymbol holds runtime-agnostic symbolication metadata for a stack frame
+// referenced by a StackFrame.FileID key (e.g., "sym:<32-hex>").
+// Line numbers belong in StackFrame.Lineno.
+message CallStackSymbol {
+  // FrameType identifies the runtime or frame kind.
+  // Canonical values: "native", "hotspot", "python", "go", "v8", "php", "ruby", "perl", "dotnet", "beam".
+  // +optional
+  optional string frameType = 1;
+
+  // FunctionName is the resolved function or method name (e.g., "com.example.ConfigReader.readConfig").
+  // +optional
+  optional string functionName = 2;
+
+  // SourceFile is the source file name or relative path (e.g., "ConfigReader.java").
+  // +optional
+  optional string sourceFile = 3;
 }
 
 // CollapseConfigEntry is one per-prefix threshold override.
@@ -258,6 +300,10 @@ message ContainerProfileContainer {
 
   repeated IdentifiedCallStack identifiedCallStacks = 11;
 
+  // CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+  // +optional
+  map<string, CallStackSymbol> callStackSymbols = 12;
+
   // WARNING report the network fields here, increment proto IDs by 100
   repeated NetworkNeighbor ingress = 102;
 
@@ -301,6 +347,10 @@ message ContainerProfileSpec {
   map<string, RulePolicy> rulePolicies = 10;
 
   repeated IdentifiedCallStack identifiedCallStacks = 11;
+
+  // CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+  // +optional
+  map<string, CallStackSymbol> callStackSymbols = 12;
 
   // WARNING report the network fields here, increment proto IDs by 100
   optional .k8s.io.apimachinery.pkg.apis.meta.v1.LabelSelector labelSelector = 101;
@@ -602,6 +652,9 @@ message IdentifiedCallStack {
   optional string callID = 1;
 
   optional CallStack callStack = 2;
+
+  // +optional
+  optional CallStackContext context = 3;
 }
 
 message IgnoreRule {

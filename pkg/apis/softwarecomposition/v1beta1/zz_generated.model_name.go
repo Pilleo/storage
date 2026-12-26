@@ -42,8 +42,18 @@ func (in CallStack) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in CallStackContext) OpenAPIModelName() string {
+	return "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.CallStackContext"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in CallStackNode) OpenAPIModelName() string {
 	return "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.CallStackNode"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in CallStackSymbol) OpenAPIModelName() string {
+	return "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.CallStackSymbol"
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.

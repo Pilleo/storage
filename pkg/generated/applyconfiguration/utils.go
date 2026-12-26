@@ -38,8 +38,12 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &softwarecompositionv1beta1.ArgApplyConfiguration{}
 	case v1beta1.SchemeGroupVersion.WithKind("CallStack"):
 		return &softwarecompositionv1beta1.CallStackApplyConfiguration{}
+	case v1beta1.SchemeGroupVersion.WithKind("CallStackContext"):
+		return &softwarecompositionv1beta1.CallStackContextApplyConfiguration{}
 	case v1beta1.SchemeGroupVersion.WithKind("CallStackNode"):
 		return &softwarecompositionv1beta1.CallStackNodeApplyConfiguration{}
+	case v1beta1.SchemeGroupVersion.WithKind("CallStackSymbol"):
+		return &softwarecompositionv1beta1.CallStackSymbolApplyConfiguration{}
 	case v1beta1.SchemeGroupVersion.WithKind("CollapseConfigEntry"):
 		return &softwarecompositionv1beta1.CollapseConfigEntryApplyConfiguration{}
 	case v1beta1.SchemeGroupVersion.WithKind("CollapseConfiguration"):

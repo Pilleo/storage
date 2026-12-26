@@ -1546,3 +1546,54 @@ func TestUnifyIdentifiedCallStacksStableOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestDeduplicateCollapsedCallStacks(t *testing.T) {
+	makeStack := func(id types.CallID, path string, flags []string, fileID string) types.IdentifiedCallStack {
+		return types.IdentifiedCallStack{
+			CallID: id,
+			CallStack: types.CallStack{
+				Root: types.CallStackNode{
+					Children: []types.CallStackNode{
+						{Frame: types.StackFrame{FileID: fileID, Lineno: "10"}},
+					},
+				},
+			},
+			Context: &types.CallStackContext{
+				Syscall:   "openat",
+				Path:      path,
+				OpenFlags: flags,
+			},
+		}
+	}
+
+	input := UnifyIdentifiedCallStacks([]types.IdentifiedCallStack{
+		// Same collapsed path + flags + frames with distinct CallIDs -> keep smallest CallID ("cs:aaa").
+		makeStack("cs:zzz", "/tmp/dyn/⋯", []string{"O_RDONLY"}, "sym:1"),
+		makeStack("cs:aaa", "/tmp/dyn/⋯", []string{"O_RDONLY"}, "sym:1"),
+		// Same collapsed path, different OpenFlags -> retain.
+		makeStack("cs:bbb", "/tmp/dyn/⋯", []string{"O_WRONLY"}, "sym:1"),
+		// Same collapsed path + flags, different frame -> retain.
+		makeStack("cs:ccc", "/tmp/dyn/⋯", []string{"O_RDONLY"}, "sym:2"),
+		// Static path (no marker) with distinct CallIDs -> untouched.
+		makeStack("cs:s2", "/etc/hosts", []string{"O_RDONLY"}, "sym:3"),
+		makeStack("cs:s1", "/etc/hosts", []string{"O_RDONLY"}, "sym:3"),
+	})
+
+	got := DeduplicateCollapsedCallStacks(input, "⋯", "*")
+	if len(got) != 5 {
+		t.Fatalf("len(got) = %d, want 5: %+v", len(got), got)
+	}
+	ids := make([]types.CallID, 0, len(got))
+	for _, s := range got {
+		ids = append(ids, s.CallID)
+	}
+	wantIDs := []types.CallID{"cs:aaa", "cs:bbb", "cs:ccc", "cs:s1", "cs:s2"}
+	if !reflect.DeepEqual(ids, wantIDs) {
+		t.Fatalf("CallIDs = %v, want %v", ids, wantIDs)
+	}
+
+	// Idempotent when called twice.
+	if got2 := DeduplicateCollapsedCallStacks(got, "⋯", "*"); !reflect.DeepEqual(got, got2) {
+		t.Fatalf("second pass changed result: %+v vs %+v", got, got2)
+	}
+}

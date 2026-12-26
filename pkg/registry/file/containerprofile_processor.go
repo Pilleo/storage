@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -337,6 +338,7 @@ func (a *ContainerProfileProcessor) PreSave(ctx context.Context, object runtime.
 	size += len(profile.Spec.Capabilities)
 	size += len(profile.Spec.Endpoints)
 	size += len(profile.Spec.IdentifiedCallStacks)
+	size += len(profile.Spec.CallStackSymbols)
 	size += len(profile.Spec.Ingress)
 	size += len(profile.Spec.Egress)
 
@@ -1139,7 +1141,13 @@ func DeflateContainerProfileSpec(container softwarecomposition.ContainerProfileS
 		opens = DeflateStringer(container.Opens)
 	}
 	endpoints := dynamicpathdetector.AnalyzeEndpoints(&container.Endpoints, dynamicpathdetector.NewPathAnalyzerWithConfigs(settings.EndpointDynamicThreshold, settings.CollapseConfigs))
-	identifiedCallStacks := callstack.UnifyIdentifiedCallStacks(container.IdentifiedCallStacks)
+	collapsedStacks := collapseCallStackContexts(container.IdentifiedCallStacks, sbomSet, settings)
+	identifiedCallStacks := callstack.UnifyIdentifiedCallStacks(collapsedStacks)
+	identifiedCallStacks = callstack.DeduplicateCollapsedCallStacks(identifiedCallStacks, dynamicpathdetector.DynamicIdentifier, dynamicpathdetector.WildcardIdentifier)
+	callStackSymbols := cloneCallStackSymbolsCapped(container.CallStackSymbols, identifiedCallStacks)
+	if len(container.CallStackSymbols) > softwarecomposition.MaxCallStackSymbols {
+		identifiedCallStacks = pruneStacksReferencingEvictedSymbols(identifiedCallStacks, container.CallStackSymbols, callStackSymbols)
+	}
 
 	return softwarecomposition.ContainerProfileSpec{
 		Architectures:        DeflateSortString(container.Architectures),
@@ -1153,6 +1161,7 @@ func DeflateContainerProfileSpec(container softwarecomposition.ContainerProfileS
 		ImageID:              container.ImageID,
 		PolicyByRuleId:       DeflateRulePolicies(container.PolicyByRuleId),
 		IdentifiedCallStacks: identifiedCallStacks,
+		CallStackSymbols:     callStackSymbols,
 		LabelSelector: metav1.LabelSelector{
 			MatchLabels:      container.MatchLabels,
 			MatchExpressions: DeflateLabelSelectorRequirement(container.MatchExpressions),
@@ -1183,6 +1192,13 @@ func deflateContainerProfileContainers(sections []softwarecomposition.ContainerP
 			opens = DeflateStringer(s.Opens)
 		}
 		endpoints := dynamicpathdetector.AnalyzeEndpoints(&s.Endpoints, dynamicpathdetector.NewPathAnalyzerWithConfigs(settings.EndpointDynamicThreshold, settings.CollapseConfigs))
+		collapsedStacks := collapseCallStackContexts(s.IdentifiedCallStacks, sbomSet, settings)
+		identifiedCallStacks := callstack.UnifyIdentifiedCallStacks(collapsedStacks)
+		identifiedCallStacks = callstack.DeduplicateCollapsedCallStacks(identifiedCallStacks, dynamicpathdetector.DynamicIdentifier, dynamicpathdetector.WildcardIdentifier)
+		callStackSymbols := cloneCallStackSymbolsCapped(s.CallStackSymbols, identifiedCallStacks)
+		if len(s.CallStackSymbols) > softwarecomposition.MaxCallStackSymbols {
+			identifiedCallStacks = pruneStacksReferencingEvictedSymbols(identifiedCallStacks, s.CallStackSymbols, callStackSymbols)
+		}
 		out = append(out, softwarecomposition.ContainerProfileContainer{
 			Name:                 s.Name,
 			Capabilities:         DeflateSortString(s.Capabilities),
@@ -1194,7 +1210,8 @@ func deflateContainerProfileContainers(sections []softwarecomposition.ContainerP
 			ImageTag:             s.ImageTag,
 			ImageID:              s.ImageID,
 			PolicyByRuleId:       DeflateRulePolicies(s.PolicyByRuleId),
-			IdentifiedCallStacks: callstack.UnifyIdentifiedCallStacks(s.IdentifiedCallStacks),
+			IdentifiedCallStacks: identifiedCallStacks,
+			CallStackSymbols:     callStackSymbols,
 			Ingress:              deflateNetworkNeighbors(s.Ingress, settings),
 			Egress:               deflateNetworkNeighbors(s.Egress, settings),
 		})
@@ -1279,11 +1296,266 @@ func mergeContainerProfileTS(profile, tsProfile *softwarecomposition.ContainerPr
 			profile.Spec.PolicyByRuleId[k] = v
 		}
 	}
-	profile.Spec.IdentifiedCallStacks = append(profile.Spec.IdentifiedCallStacks, tsProfile.Spec.IdentifiedCallStacks...)
+	// mergeTimeSeriesData walks time-series rows in reverse chronological order
+	// (newest first), so existing symbol entries must never be overwritten by
+	// older rows. Admit each incoming stack atomically with its missing
+	// referenced symbols so MaxCallStackSymbols never creates dangling FileIDs.
+	if len(tsProfile.Spec.CallStackSymbols) > 0 && profile.Spec.CallStackSymbols == nil {
+		profile.Spec.CallStackSymbols = make(map[string]softwarecomposition.CallStackSymbol, min(len(tsProfile.Spec.CallStackSymbols), softwarecomposition.MaxCallStackSymbols))
+	}
+	for _, s := range tsProfile.Spec.IdentifiedCallStacks {
+		refs := collectReferencedSymbolKeys([]softwarecomposition.IdentifiedCallStack{s})
+		var missing []string
+		for k := range refs {
+			if _, ok := profile.Spec.CallStackSymbols[k]; ok {
+				continue
+			}
+			if _, inTS := tsProfile.Spec.CallStackSymbols[k]; inTS {
+				missing = append(missing, k)
+			}
+		}
+		if len(profile.Spec.CallStackSymbols)+len(missing) > softwarecomposition.MaxCallStackSymbols {
+			continue
+		}
+		for _, k := range missing {
+			profile.Spec.CallStackSymbols[k] = tsProfile.Spec.CallStackSymbols[k]
+		}
+		profile.Spec.IdentifiedCallStacks = append(profile.Spec.IdentifiedCallStacks, s)
+	}
 	profile.Spec.LabelSelector.MatchLabels = utils.MergeMaps(profile.Spec.LabelSelector.MatchLabels, tsProfile.Spec.LabelSelector.MatchLabels)
 	profile.Spec.LabelSelector.MatchExpressions = append(profile.Spec.LabelSelector.MatchExpressions, tsProfile.Spec.LabelSelector.MatchExpressions...)
 	profile.Spec.Ingress = append(profile.Spec.Ingress, tsProfile.Spec.Ingress...)
 	profile.Spec.Egress = append(profile.Spec.Egress, tsProfile.Spec.Egress...)
+}
+
+// isHTTPStyleEndpoint reports whether ep matches Kubescape's canonical
+// HTTPEndpoint.Endpoint format (":<port>/<path>"), so non-HTTP values such as
+// full URLs, Unix socket paths, and CIDRs are never mutated by AnalyzeURL.
+func isHTTPStyleEndpoint(ep string) bool {
+	if len(ep) < 3 || ep[0] != ':' {
+		return false
+	}
+	i := 1
+	for i < len(ep) && ep[i] >= '0' && ep[i] <= '9' {
+		i++
+	}
+	return i > 1 && i < len(ep) && ep[i] == '/'
+}
+
+// collapseCallStackContexts runs dynamicpathdetector over CallStackContext.Path
+// and canonical HTTPEndpoint-style CallStackContext.Endpoint values before
+// unification so dynamic segments cannot amplify per-CallID context cardinality.
+func collapseCallStackContexts(stacks []softwarecomposition.IdentifiedCallStack, sbomSet mapset.Set[string], settings dynamicpathdetector.CollapseSettings) []softwarecomposition.IdentifiedCallStack {
+	if len(stacks) == 0 {
+		return stacks
+	}
+	hasPath := false
+	hasHTTPEndpoint := false
+	for i := range stacks {
+		ctx := stacks[i].Context
+		if ctx == nil {
+			continue
+		}
+		if ctx.Path != "" {
+			hasPath = true
+		}
+		if isHTTPStyleEndpoint(ctx.Endpoint) {
+			hasHTTPEndpoint = true
+		}
+		if hasPath && hasHTTPEndpoint {
+			break
+		}
+	}
+	if !hasPath && !hasHTTPEndpoint {
+		return stacks
+	}
+
+	var pathAnalyzer *dynamicpathdetector.PathAnalyzer
+	if hasPath {
+		pathAnalyzer = dynamicpathdetector.NewPathAnalyzerWithConfigs(settings.OpenDynamicThreshold, settings.CollapseConfigs)
+		for i := range stacks {
+			if ctx := stacks[i].Context; ctx != nil && ctx.Path != "" {
+				_, _ = dynamicpathdetector.AnalyzeOpen(ctx.Path, pathAnalyzer)
+			}
+		}
+	}
+	var epAnalyzer *dynamicpathdetector.PathAnalyzer
+	if hasHTTPEndpoint {
+		epAnalyzer = dynamicpathdetector.NewPathAnalyzerWithConfigs(settings.EndpointDynamicThreshold, settings.CollapseConfigs)
+		for i := range stacks {
+			if ctx := stacks[i].Context; ctx != nil && isHTTPStyleEndpoint(ctx.Endpoint) {
+				_, _ = dynamicpathdetector.AnalyzeURL(ctx.Endpoint, epAnalyzer)
+			}
+		}
+	}
+
+	out := make([]softwarecomposition.IdentifiedCallStack, len(stacks))
+	copy(out, stacks)
+	for i := range out {
+		ctx := out[i].Context
+		if ctx == nil {
+			continue
+		}
+		newPath := ctx.Path
+		if hasPath && ctx.Path != "" && (sbomSet == nil || !sbomSet.ContainsOne(ctx.Path)) {
+			if collapsed, err := dynamicpathdetector.AnalyzeOpen(ctx.Path, pathAnalyzer); err == nil {
+				newPath = collapsed
+			}
+		}
+		newEndpoint := ctx.Endpoint
+		if hasHTTPEndpoint && isHTTPStyleEndpoint(ctx.Endpoint) {
+			if collapsed, err := dynamicpathdetector.AnalyzeURL(ctx.Endpoint, epAnalyzer); err == nil {
+				newEndpoint = collapsed
+			}
+		}
+		if newPath != ctx.Path || newEndpoint != ctx.Endpoint {
+			cloned := *ctx
+			cloned.Path = newPath
+			cloned.Endpoint = newEndpoint
+			out[i].Context = &cloned
+		}
+	}
+
+	// Subsumption post-pass (mirroring dynamicpathdetector.consolidateOpens):
+	// inner wildcards like /tmp/work/*/data.bin short-circuit AnalyzePath without
+	// entering the trie, so subsequent literal paths must be absorbed via CompareDynamic.
+	if hasPath {
+		seenPatterns := make(map[string]struct{})
+		var patterns []string
+		for i := range out {
+			ctx := out[i].Context
+			if ctx == nil || ctx.Path == "" {
+				continue
+			}
+			if strings.Contains(ctx.Path, dynamicpathdetector.WildcardIdentifier) || strings.Contains(ctx.Path, dynamicpathdetector.DynamicIdentifier) {
+				if _, ok := seenPatterns[ctx.Path]; !ok {
+					seenPatterns[ctx.Path] = struct{}{}
+					patterns = append(patterns, ctx.Path)
+				}
+			}
+		}
+		if len(patterns) > 0 {
+			sort.Slice(patterns, func(i, j int) bool {
+				if len(patterns[i]) != len(patterns[j]) {
+					return len(patterns[i]) > len(patterns[j])
+				}
+				return patterns[i] < patterns[j]
+			})
+			for i := range out {
+				ctx := out[i].Context
+				if ctx == nil || ctx.Path == "" {
+					continue
+				}
+				if strings.Contains(ctx.Path, dynamicpathdetector.WildcardIdentifier) || strings.Contains(ctx.Path, dynamicpathdetector.DynamicIdentifier) {
+					continue
+				}
+				if sbomSet != nil && sbomSet.ContainsOne(ctx.Path) {
+					continue
+				}
+				for _, pat := range patterns {
+					if dynamicpathdetector.CompareDynamic(pat, ctx.Path) {
+						cloned := *ctx
+						cloned.Path = pat
+						out[i].Context = &cloned
+						break
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// pruneStacksReferencingEvictedSymbols drops any stack that references a key
+// which existed in src but was evicted by MaxCallStackSymbols when building dst,
+// preventing DeflateContainerProfileSpec from emitting dangling FileIDs.
+func pruneStacksReferencingEvictedSymbols(stacks []softwarecomposition.IdentifiedCallStack, src, dst map[string]softwarecomposition.CallStackSymbol) []softwarecomposition.IdentifiedCallStack {
+	if len(stacks) == 0 || len(src) <= len(dst) {
+		return stacks
+	}
+	out := make([]softwarecomposition.IdentifiedCallStack, 0, len(stacks))
+	for _, s := range stacks {
+		refs := collectReferencedSymbolKeys([]softwarecomposition.IdentifiedCallStack{s})
+		evicted := false
+		for k := range refs {
+			if _, inSrc := src[k]; inSrc {
+				if _, inDst := dst[k]; !inDst {
+					evicted = true
+					break
+				}
+			}
+		}
+		if !evicted {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// collectReferencedSymbolKeys walks all frames in stacks and returns the set of
+// FileID values referenced by those call stacks.
+func collectReferencedSymbolKeys(stacks []softwarecomposition.IdentifiedCallStack) map[string]struct{} {
+	if len(stacks) == 0 {
+		return nil
+	}
+	refs := make(map[string]struct{})
+	var walk func(n softwarecomposition.CallStackNode)
+	walk = func(n softwarecomposition.CallStackNode) {
+		if n.Frame.FileID != "" {
+			refs[n.Frame.FileID] = struct{}{}
+		}
+		for _, child := range n.Children {
+			walk(child)
+		}
+	}
+	for _, s := range stacks {
+		walk(s.CallStack.Root)
+	}
+	return refs
+}
+
+// cloneCallStackSymbolsCapped returns a bounded copy of src containing at most
+// softwarecomposition.MaxCallStackSymbols entries. When src exceeds the cap,
+// keys referenced by stacks are retained first (in sorted order), followed by
+// unreferenced keys (in sorted order).
+func cloneCallStackSymbolsCapped(src map[string]softwarecomposition.CallStackSymbol, stacks []softwarecomposition.IdentifiedCallStack) map[string]softwarecomposition.CallStackSymbol {
+	if len(src) == 0 {
+		return nil
+	}
+	if len(src) <= softwarecomposition.MaxCallStackSymbols {
+		dst := make(map[string]softwarecomposition.CallStackSymbol, len(src))
+		for k, v := range src {
+			dst[k] = v
+		}
+		return dst
+	}
+	refs := collectReferencedSymbolKeys(stacks)
+	referenced := make([]string, 0, len(refs))
+	unreferenced := make([]string, 0, len(src))
+	for k := range src {
+		if _, ok := refs[k]; ok {
+			referenced = append(referenced, k)
+		} else {
+			unreferenced = append(unreferenced, k)
+		}
+	}
+	sort.Strings(referenced)
+	sort.Strings(unreferenced)
+
+	dst := make(map[string]softwarecomposition.CallStackSymbol, softwarecomposition.MaxCallStackSymbols)
+	for _, k := range referenced {
+		if len(dst) >= softwarecomposition.MaxCallStackSymbols {
+			return dst
+		}
+		dst[k] = src[k]
+	}
+	for _, k := range unreferenced {
+		if len(dst) >= softwarecomposition.MaxCallStackSymbols {
+			return dst
+		}
+		dst[k] = src[k]
+	}
+	return dst
 }
 
 // mergePolicies is copied from node-agent but works on the softwarecomposition internal type

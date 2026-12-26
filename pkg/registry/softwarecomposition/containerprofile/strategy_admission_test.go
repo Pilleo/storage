@@ -8,6 +8,7 @@ package containerprofile
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/kubescape/k8s-interface/instanceidhandler/v1/helpers"
@@ -178,4 +179,146 @@ func TestValidate_RejectsInvalidLifecycleAnnotations(t *testing.T) {
 
 	errs := s.Validate(context.TODO(), cp)
 	assert.Len(t, errs, 2, "invalid completion and status annotation values must both be rejected")
+}
+
+func TestValidate_RejectsEmptyCallStackSymbolKey(t *testing.T) {
+	s := NewStrategy(nil)
+	cp := &softwarecomposition.ContainerProfile{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: softwarecomposition.ContainerProfileSpec{
+			CallStackSymbols: map[string]softwarecomposition.CallStackSymbol{
+				"": {FrameType: "hotspot", FunctionName: "com.example.ConfigReader.readConfig"},
+			},
+			InitContainers: []softwarecomposition.ContainerProfileContainer{
+				{
+					Name: "init",
+					CallStackSymbols: map[string]softwarecomposition.CallStackSymbol{
+						"": {FrameType: "native", FunctionName: "openat"},
+					},
+				},
+			},
+			EphemeralContainers: []softwarecomposition.ContainerProfileContainer{
+				{
+					Name: "debug",
+					CallStackSymbols: map[string]softwarecomposition.CallStackSymbol{
+						"": {FrameType: "go", FunctionName: "os.Open"},
+					},
+				},
+			},
+		},
+	}
+
+	errs := s.Validate(context.TODO(), cp)
+	require.Len(t, errs, 3)
+	fieldsSeen := []string{errs[0].Field, errs[1].Field, errs[2].Field}
+	assert.Contains(t, fieldsSeen, "spec.callStackSymbols[]")
+	assert.Contains(t, fieldsSeen, "spec.initContainers[0].callStackSymbols[]")
+	assert.Contains(t, fieldsSeen, "spec.ephemeralContainers[0].callStackSymbols[]")
+}
+
+func TestValidate_RejectsTooManyCallStackSymbols(t *testing.T) {
+	s := NewStrategy(nil)
+	symbols := make(map[string]softwarecomposition.CallStackSymbol, softwarecomposition.MaxCallStackSymbols+1)
+	for i := 0; i <= softwarecomposition.MaxCallStackSymbols; i++ {
+		symbols[string(rune('a'+(i%26)))+string(rune('0'+(i/26)))] = softwarecomposition.CallStackSymbol{
+			FrameType: "native",
+		}
+	}
+	cp := &softwarecomposition.ContainerProfile{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: softwarecomposition.ContainerProfileSpec{
+			CallStackSymbols: symbols,
+		},
+	}
+
+	errs := s.Validate(context.TODO(), cp)
+	require.Len(t, errs, 1)
+	assert.Equal(t, "spec.callStackSymbols", errs[0].Field)
+	assert.Len(t, s.ValidateUpdate(context.TODO(), cp, cp), 1)
+}
+
+func TestValidate_RejectsInvalidCallStackFields(t *testing.T) {
+	s := NewStrategy(nil)
+	cp := &softwarecomposition.ContainerProfile{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: softwarecomposition.ContainerProfileSpec{
+			CallStackSymbols: map[string]softwarecomposition.CallStackSymbol{
+				"sym:01": {
+					FrameType:    "INVALID TYPE!",
+					FunctionName: strings.Repeat("a", maxFunctionNameLen+1),
+					SourceFile:   strings.Repeat("b", maxSourceFileLen+1),
+				},
+			},
+			IdentifiedCallStacks: []softwarecomposition.IdentifiedCallStack{
+				{
+					CallID: "cid-1",
+					Context: &softwarecomposition.CallStackContext{
+						Syscall:   strings.Repeat("s", maxContextSyscall+1),
+						Path:      strings.Repeat("p", maxContextPath+1),
+						NetProto:  strings.Repeat("n", maxContextNetProto+1),
+						Endpoint:  strings.Repeat("e", maxContextEndpoint+1),
+						OpenFlags: []string{""},
+					},
+				},
+			},
+		},
+	}
+
+	errs := s.Validate(context.TODO(), cp)
+	assert.Len(t, errs, 8)
+}
+
+func TestValidate_CallStackSymbolsDeterministicErrorsAndTreeBounds(t *testing.T) {
+	s := NewStrategy(nil)
+	cp := &softwarecomposition.ContainerProfile{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: softwarecomposition.ContainerProfileSpec{
+			CallStackSymbols: map[string]softwarecomposition.CallStackSymbol{
+				"sym:z": {FrameType: "BAD!"},
+				"sym:a": {FrameType: "BAD!"},
+				"sym:m": {FrameType: "BAD!"},
+			},
+		},
+	}
+	baseline := s.Validate(context.TODO(), cp)
+	require.Len(t, baseline, 3)
+	for i := 0; i < 50; i++ {
+		got := s.Validate(context.TODO(), cp)
+		require.Len(t, got, 3)
+		for j := range got {
+			assert.Equal(t, baseline[j].Field, got[j].Field)
+		}
+	}
+
+	// Build a linear tree exceeding maxCallStackDepth (256).
+	node := softwarecomposition.CallStackNode{Frame: softwarecomposition.StackFrame{FileID: "sym:leaf"}}
+	for i := 0; i < maxCallStackDepth+20; i++ {
+		node = softwarecomposition.CallStackNode{
+			Frame:    softwarecomposition.StackFrame{FileID: "sym:n"},
+			Children: []softwarecomposition.CallStackNode{node},
+		}
+	}
+	badTreeCP := &softwarecomposition.ContainerProfile{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: softwarecomposition.ContainerProfileSpec{
+			IdentifiedCallStacks: []softwarecomposition.IdentifiedCallStack{
+				{
+					CallID:    softwarecomposition.CallID(strings.Repeat("c", maxCallIDLen+1)),
+					CallStack: softwarecomposition.CallStack{Root: node},
+					Context: &softwarecomposition.CallStackContext{
+						Syscall:   "openat",
+						OpenFlags: []string{"O_RDONLY", "O_RDONLY"},
+					},
+				},
+			},
+		},
+	}
+	treeErrs := s.Validate(context.TODO(), badTreeCP)
+	var fields []string
+	for _, e := range treeErrs {
+		fields = append(fields, e.Field)
+	}
+	assert.Contains(t, fields, "spec.identifiedCallStacks[0].callID")
+	assert.Contains(t, fields, "spec.identifiedCallStacks[0].context.openFlags[1]")
+	assert.GreaterOrEqual(t, len(treeErrs), 3)
 }

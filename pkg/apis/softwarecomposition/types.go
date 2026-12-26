@@ -261,9 +261,54 @@ func (e OpenCalls) String() string {
 
 type CallID string
 
+const (
+	// MaxCallStackSymbols bounds the number of entries retained in CallStackSymbols per container profile.
+	MaxCallStackSymbols = 2048
+	// MaxContextsPerCallID bounds the number of distinct CallStackContext entries retained per CallID.
+	MaxContextsPerCallID = 64
+)
+
+// CallStackSymbol holds runtime-agnostic symbolication metadata for a stack frame
+// referenced by a StackFrame.FileID key (e.g., "sym:<32-hex>").
+// Line numbers belong in StackFrame.Lineno.
+type CallStackSymbol struct {
+	// FrameType identifies the runtime or frame kind.
+	// Canonical values: "native", "hotspot", "python", "go", "v8", "php", "ruby", "perl", "dotnet", "beam".
+	// +optional
+	FrameType string
+	// FunctionName is the resolved function or method name (e.g., "com.example.ConfigReader.readConfig").
+	// +optional
+	FunctionName string
+	// SourceFile is the source file name or relative path (e.g., "ConfigReader.java").
+	// +optional
+	SourceFile string
+}
+
+// CallStackContext describes the runtime syscall/resource context observed when a call stack fired.
+type CallStackContext struct {
+	// Syscall is the syscall name associated with this call stack observation.
+	// +optional
+	Syscall string
+	// Path is the filesystem path accessed by the syscall.
+	// +optional
+	Path string
+	// OpenFlags is the deduplicated, sorted set of open flags (e.g., "O_RDONLY", "O_CLOEXEC").
+	// +optional
+	// +listType=set
+	OpenFlags []string
+	// NetProto is the network protocol (e.g., "tcp", "udp").
+	// +optional
+	NetProto string
+	// Endpoint is the network endpoint in "host:port" or "[ipv6]:port" grammar.
+	// +optional
+	Endpoint string
+}
+
 type IdentifiedCallStack struct {
 	CallID    CallID
 	CallStack CallStack
+	// +optional
+	Context *CallStackContext
 }
 
 type StackFrame struct {
@@ -366,6 +411,9 @@ type ContainerProfileSpec struct {
 	ImageTag             string
 	PolicyByRuleId       map[string]RulePolicy
 	IdentifiedCallStacks []IdentifiedCallStack
+	// CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+	// +optional
+	CallStackSymbols map[string]CallStackSymbol
 	// WARNING report the network fields here
 	metav1.LabelSelector // The labels which are inside spec.selector in the parent workload.
 	Ingress              []NetworkNeighbor
@@ -398,8 +446,11 @@ type ContainerProfileContainer struct {
 	ImageTag             string
 	PolicyByRuleId       map[string]RulePolicy
 	IdentifiedCallStacks []IdentifiedCallStack
-	Ingress              []NetworkNeighbor
-	Egress               []NetworkNeighbor
+	// CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+	// +optional
+	CallStackSymbols map[string]CallStackSymbol
+	Ingress          []NetworkNeighbor
+	Egress           []NetworkNeighbor
 }
 
 type ContainerProfileStatus struct {

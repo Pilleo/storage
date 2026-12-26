@@ -37,6 +37,8 @@ type ContainerProfileSpecApplyConfiguration struct {
 	ImageTag             *string                                 `json:"imageTag,omitempty"`
 	PolicyByRuleId       map[string]RulePolicyApplyConfiguration `json:"rulePolicies,omitempty"`
 	IdentifiedCallStacks []IdentifiedCallStackApplyConfiguration `json:"identifiedCallStacks,omitempty"`
+	// CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+	CallStackSymbols map[string]CallStackSymbolApplyConfiguration `json:"callStackSymbols,omitempty"`
 	// WARNING report the network fields here, increment proto IDs by 100
 	v1.LabelSelectorApplyConfiguration `json:",inline"`
 	Ingress                            []NetworkNeighborApplyConfiguration `json:"ingress,omitempty"`
@@ -174,6 +176,20 @@ func (b *ContainerProfileSpecApplyConfiguration) WithIdentifiedCallStacks(values
 			panic("nil value passed to WithIdentifiedCallStacks")
 		}
 		b.IdentifiedCallStacks = append(b.IdentifiedCallStacks, *values[i])
+	}
+	return b
+}
+
+// WithCallStackSymbols puts the entries into the CallStackSymbols field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, the entries provided by each call will be put on the CallStackSymbols field,
+// overwriting an existing map entries in CallStackSymbols field with the same key.
+func (b *ContainerProfileSpecApplyConfiguration) WithCallStackSymbols(entries map[string]CallStackSymbolApplyConfiguration) *ContainerProfileSpecApplyConfiguration {
+	if b.CallStackSymbols == nil && len(entries) > 0 {
+		b.CallStackSymbols = make(map[string]CallStackSymbolApplyConfiguration, len(entries))
+	}
+	for k, v := range entries {
+		b.CallStackSymbols[k] = v
 	}
 	return b
 }

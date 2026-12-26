@@ -138,9 +138,11 @@
             "FrameType": 0
           }
         }
-      }
+      },
+      "Context": null
     }
   ],
+  "CallStackSymbols": null,
   "Ingress": [
     {
       "Identifier": "a7d8ef4c9cdf3635da32d1c6ecc0b49c1dc61dacfc05efaca4585d9eaf8d810f",

@@ -37,7 +37,9 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		v1beta1.Arg{}.OpenAPIModelName():                                        schema_pkg_apis_softwarecomposition_v1beta1_Arg(ref),
 		v1beta1.CPE{}.OpenAPIModelName():                                        schema_pkg_apis_softwarecomposition_v1beta1_CPE(ref),
 		v1beta1.CallStack{}.OpenAPIModelName():                                  schema_pkg_apis_softwarecomposition_v1beta1_CallStack(ref),
+		v1beta1.CallStackContext{}.OpenAPIModelName():                           schema_pkg_apis_softwarecomposition_v1beta1_CallStackContext(ref),
 		v1beta1.CallStackNode{}.OpenAPIModelName():                              schema_pkg_apis_softwarecomposition_v1beta1_CallStackNode(ref),
+		v1beta1.CallStackSymbol{}.OpenAPIModelName():                            schema_pkg_apis_softwarecomposition_v1beta1_CallStackSymbol(ref),
 		v1beta1.CollapseConfigEntry{}.OpenAPIModelName():                        schema_pkg_apis_softwarecomposition_v1beta1_CollapseConfigEntry(ref),
 		v1beta1.CollapseConfiguration{}.OpenAPIModelName():                      schema_pkg_apis_softwarecomposition_v1beta1_CollapseConfiguration(ref),
 		v1beta1.CollapseConfigurationList{}.OpenAPIModelName():                  schema_pkg_apis_softwarecomposition_v1beta1_CollapseConfigurationList(ref),
@@ -374,6 +376,66 @@ func schema_pkg_apis_softwarecomposition_v1beta1_CallStack(ref common.ReferenceC
 	}
 }
 
+func schema_pkg_apis_softwarecomposition_v1beta1_CallStackContext(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "CallStackContext describes the runtime syscall/resource context observed when a call stack fired.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"syscall": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Syscall is the syscall name associated with this call stack observation.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"path": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Path is the filesystem path accessed by the syscall.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"openFlags": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "set",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "OpenFlags is the deduplicated, sorted set of open flags (e.g., \"O_RDONLY\", \"O_CLOEXEC\").",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Type:   []string{"string"},
+										Format: "",
+									},
+								},
+							},
+						},
+					},
+					"netProto": {
+						SchemaProps: spec.SchemaProps{
+							Description: "NetProto is the network protocol (e.g., \"tcp\", \"udp\").",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"endpoint": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Endpoint is the network endpoint in \"host:port\" or \"[ipv6]:port\" grammar.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
 func schema_pkg_apis_softwarecomposition_v1beta1_CallStackNode(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
@@ -404,6 +466,40 @@ func schema_pkg_apis_softwarecomposition_v1beta1_CallStackNode(ref common.Refere
 		},
 		Dependencies: []string{
 			v1beta1.CallStackNode{}.OpenAPIModelName(), v1beta1.StackFrame{}.OpenAPIModelName()},
+	}
+}
+
+func schema_pkg_apis_softwarecomposition_v1beta1_CallStackSymbol(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "CallStackSymbol holds runtime-agnostic symbolication metadata for a stack frame referenced by a StackFrame.FileID key (e.g., \"sym:<32-hex>\"). Line numbers belong in StackFrame.Lineno.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"frameType": {
+						SchemaProps: spec.SchemaProps{
+							Description: "FrameType identifies the runtime or frame kind. Canonical values: \"native\", \"hotspot\", \"python\", \"go\", \"v8\", \"php\", \"ruby\", \"perl\", \"dotnet\", \"beam\".",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"functionName": {
+						SchemaProps: spec.SchemaProps{
+							Description: "FunctionName is the resolved function or method name (e.g., \"com.example.ConfigReader.readConfig\").",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"sourceFile": {
+						SchemaProps: spec.SchemaProps{
+							Description: "SourceFile is the source file name or relative path (e.g., \"ConfigReader.java\").",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+				},
+			},
+		},
 	}
 }
 
@@ -1043,6 +1139,20 @@ func schema_pkg_apis_softwarecomposition_v1beta1_ContainerProfileContainer(ref c
 							},
 						},
 					},
+					"callStackSymbols": {
+						SchemaProps: spec.SchemaProps{
+							Description: "CallStackSymbols maps frame keys (e.g., \"sym:<32-hex>\") to runtime-agnostic symbol metadata.",
+							Type:        []string{"object"},
+							AdditionalProperties: &spec.SchemaOrBool{
+								Allows: true,
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Ref: ref(v1beta1.CallStackSymbol{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
 					"ingress": {
 						SchemaProps: spec.SchemaProps{
 							Description: "WARNING report the network fields here, increment proto IDs by 100",
@@ -1073,7 +1183,7 @@ func schema_pkg_apis_softwarecomposition_v1beta1_ContainerProfileContainer(ref c
 			},
 		},
 		Dependencies: []string{
-			v1beta1.ExecCalls{}.OpenAPIModelName(), v1beta1.HTTPEndpoint{}.OpenAPIModelName(), v1beta1.IdentifiedCallStack{}.OpenAPIModelName(), v1beta1.NetworkNeighbor{}.OpenAPIModelName(), v1beta1.OpenCalls{}.OpenAPIModelName(), v1beta1.RulePolicy{}.OpenAPIModelName(), v1beta1.SingleSeccompProfile{}.OpenAPIModelName()},
+			v1beta1.CallStackSymbol{}.OpenAPIModelName(), v1beta1.ExecCalls{}.OpenAPIModelName(), v1beta1.HTTPEndpoint{}.OpenAPIModelName(), v1beta1.IdentifiedCallStack{}.OpenAPIModelName(), v1beta1.NetworkNeighbor{}.OpenAPIModelName(), v1beta1.OpenCalls{}.OpenAPIModelName(), v1beta1.RulePolicy{}.OpenAPIModelName(), v1beta1.SingleSeccompProfile{}.OpenAPIModelName()},
 	}
 }
 
@@ -1273,6 +1383,20 @@ func schema_pkg_apis_softwarecomposition_v1beta1_ContainerProfileSpec(ref common
 							},
 						},
 					},
+					"callStackSymbols": {
+						SchemaProps: spec.SchemaProps{
+							Description: "CallStackSymbols maps frame keys (e.g., \"sym:<32-hex>\") to runtime-agnostic symbol metadata.",
+							Type:        []string{"object"},
+							AdditionalProperties: &spec.SchemaOrBool{
+								Allows: true,
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Ref: ref(v1beta1.CallStackSymbol{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
 					"matchLabels": {
 						SchemaProps: spec.SchemaProps{
 							Description: "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels map is equivalent to an element of matchExpressions, whose key field is \"key\", the operator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
@@ -1390,7 +1514,7 @@ func schema_pkg_apis_softwarecomposition_v1beta1_ContainerProfileSpec(ref common
 			},
 		},
 		Dependencies: []string{
-			v1beta1.ContainerProfileContainer{}.OpenAPIModelName(), v1beta1.ExecCalls{}.OpenAPIModelName(), v1beta1.HTTPEndpoint{}.OpenAPIModelName(), v1beta1.IdentifiedCallStack{}.OpenAPIModelName(), v1beta1.NetworkNeighbor{}.OpenAPIModelName(), v1beta1.OpenCalls{}.OpenAPIModelName(), v1beta1.RulePolicy{}.OpenAPIModelName(), v1beta1.SingleSeccompProfile{}.OpenAPIModelName(), v1.LabelSelectorRequirement{}.OpenAPIModelName()},
+			v1beta1.CallStackSymbol{}.OpenAPIModelName(), v1beta1.ContainerProfileContainer{}.OpenAPIModelName(), v1beta1.ExecCalls{}.OpenAPIModelName(), v1beta1.HTTPEndpoint{}.OpenAPIModelName(), v1beta1.IdentifiedCallStack{}.OpenAPIModelName(), v1beta1.NetworkNeighbor{}.OpenAPIModelName(), v1beta1.OpenCalls{}.OpenAPIModelName(), v1beta1.RulePolicy{}.OpenAPIModelName(), v1beta1.SingleSeccompProfile{}.OpenAPIModelName(), v1.LabelSelectorRequirement{}.OpenAPIModelName()},
 	}
 }
 
@@ -2443,12 +2567,17 @@ func schema_pkg_apis_softwarecomposition_v1beta1_IdentifiedCallStack(ref common.
 							Ref:     ref(v1beta1.CallStack{}.OpenAPIModelName()),
 						},
 					},
+					"context": {
+						SchemaProps: spec.SchemaProps{
+							Ref: ref(v1beta1.CallStackContext{}.OpenAPIModelName()),
+						},
+					},
 				},
 				Required: []string{"callID", "callStack"},
 			},
 		},
 		Dependencies: []string{
-			v1beta1.CallStack{}.OpenAPIModelName()},
+			v1beta1.CallStack{}.OpenAPIModelName(), v1beta1.CallStackContext{}.OpenAPIModelName()},
 	}
 }
 

@@ -48,7 +48,11 @@ func (m *CPE) Reset() { *m = CPE{} }
 
 func (m *CallStack) Reset() { *m = CallStack{} }
 
+func (m *CallStackContext) Reset() { *m = CallStackContext{} }
+
 func (m *CallStackNode) Reset() { *m = CallStackNode{} }
+
+func (m *CallStackSymbol) Reset() { *m = CallStackSymbol{} }
 
 func (m *CollapseConfigEntry) Reset() { *m = CollapseConfigEntry{} }
 
@@ -179,6 +183,8 @@ func (m *Location) Reset() { *m = Location{} }
 func (m *LocationData) Reset() { *m = LocationData{} }
 
 func (m *LocationMetadata) Reset() { *m = LocationMetadata{} }
+
+
 
 func (m *Match) Reset() { *m = Match{} }
 
@@ -508,6 +514,58 @@ func (m *CallStack) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *CallStackContext) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *CallStackContext) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *CallStackContext) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	i -= len(m.Endpoint)
+	copy(dAtA[i:], m.Endpoint)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Endpoint)))
+	i--
+	dAtA[i] = 0x2a
+	i -= len(m.NetProto)
+	copy(dAtA[i:], m.NetProto)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.NetProto)))
+	i--
+	dAtA[i] = 0x22
+	if len(m.OpenFlags) > 0 {
+		for iNdEx := len(m.OpenFlags) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.OpenFlags[iNdEx])
+			copy(dAtA[i:], m.OpenFlags[iNdEx])
+			i = encodeVarintGenerated(dAtA, i, uint64(len(m.OpenFlags[iNdEx])))
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	i -= len(m.Path)
+	copy(dAtA[i:], m.Path)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Path)))
+	i--
+	dAtA[i] = 0x12
+	i -= len(m.Syscall)
+	copy(dAtA[i:], m.Syscall)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.Syscall)))
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
 func (m *CallStackNode) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
@@ -552,6 +610,44 @@ func (m *CallStackNode) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 			dAtA[i] = 0xa
 		}
 	}
+	return len(dAtA) - i, nil
+}
+
+func (m *CallStackSymbol) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *CallStackSymbol) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *CallStackSymbol) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	i -= len(m.SourceFile)
+	copy(dAtA[i:], m.SourceFile)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.SourceFile)))
+	i--
+	dAtA[i] = 0x1a
+	i -= len(m.FunctionName)
+	copy(dAtA[i:], m.FunctionName)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.FunctionName)))
+	i--
+	dAtA[i] = 0x12
+	i -= len(m.FrameType)
+	copy(dAtA[i:], m.FrameType)
+	i = encodeVarintGenerated(dAtA, i, uint64(len(m.FrameType)))
+	i--
+	dAtA[i] = 0xa
 	return len(dAtA) - i, nil
 }
 
@@ -1141,6 +1237,35 @@ func (m *ContainerProfileContainer) MarshalToSizedBuffer(dAtA []byte) (int, erro
 			dAtA[i] = 0xb2
 		}
 	}
+	if len(m.CallStackSymbols) > 0 {
+		keysForCallStackSymbols := make([]string, 0, len(m.CallStackSymbols))
+		for k := range m.CallStackSymbols {
+			keysForCallStackSymbols = append(keysForCallStackSymbols, string(k))
+		}
+		sort.Strings(keysForCallStackSymbols)
+		for iNdEx := len(keysForCallStackSymbols) - 1; iNdEx >= 0; iNdEx-- {
+			v := m.CallStackSymbols[string(keysForCallStackSymbols[iNdEx])]
+			baseI := i
+			{
+				size, err := (&v).MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintGenerated(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x12
+			i -= len(keysForCallStackSymbols[iNdEx])
+			copy(dAtA[i:], keysForCallStackSymbols[iNdEx])
+			i = encodeVarintGenerated(dAtA, i, uint64(len(keysForCallStackSymbols[iNdEx])))
+			i--
+			dAtA[i] = 0xa
+			i = encodeVarintGenerated(dAtA, i, uint64(baseI-i))
+			i--
+			dAtA[i] = 0x62
+		}
+	}
 	if len(m.IdentifiedCallStacks) > 0 {
 		for iNdEx := len(m.IdentifiedCallStacks) - 1; iNdEx >= 0; iNdEx-- {
 			{
@@ -1431,6 +1556,35 @@ func (m *ContainerProfileSpec) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	dAtA[i] = 0x6
 	i--
 	dAtA[i] = 0xaa
+	if len(m.CallStackSymbols) > 0 {
+		keysForCallStackSymbols := make([]string, 0, len(m.CallStackSymbols))
+		for k := range m.CallStackSymbols {
+			keysForCallStackSymbols = append(keysForCallStackSymbols, string(k))
+		}
+		sort.Strings(keysForCallStackSymbols)
+		for iNdEx := len(keysForCallStackSymbols) - 1; iNdEx >= 0; iNdEx-- {
+			v := m.CallStackSymbols[string(keysForCallStackSymbols[iNdEx])]
+			baseI := i
+			{
+				size, err := (&v).MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintGenerated(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x12
+			i -= len(keysForCallStackSymbols[iNdEx])
+			copy(dAtA[i:], keysForCallStackSymbols[iNdEx])
+			i = encodeVarintGenerated(dAtA, i, uint64(len(keysForCallStackSymbols[iNdEx])))
+			i--
+			dAtA[i] = 0xa
+			i = encodeVarintGenerated(dAtA, i, uint64(baseI-i))
+			i--
+			dAtA[i] = 0x62
+		}
+	}
 	if len(m.IdentifiedCallStacks) > 0 {
 		for iNdEx := len(m.IdentifiedCallStacks) - 1; iNdEx >= 0; iNdEx-- {
 			{
@@ -2742,6 +2896,18 @@ func (m *IdentifiedCallStack) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if m.Context != nil {
+		{
+			size, err := m.Context.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintGenerated(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x1a
+	}
 	{
 		size, err := m.CallStack.MarshalToSizedBuffer(dAtA[:i])
 		if err != nil {
@@ -8813,6 +8979,29 @@ func (m *CallStack) Size() (n int) {
 	return n
 }
 
+func (m *CallStackContext) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Syscall)
+	n += 1 + l + sovGenerated(uint64(l))
+	l = len(m.Path)
+	n += 1 + l + sovGenerated(uint64(l))
+	if len(m.OpenFlags) > 0 {
+		for _, s := range m.OpenFlags {
+			l = len(s)
+			n += 1 + l + sovGenerated(uint64(l))
+		}
+	}
+	l = len(m.NetProto)
+	n += 1 + l + sovGenerated(uint64(l))
+	l = len(m.Endpoint)
+	n += 1 + l + sovGenerated(uint64(l))
+	return n
+}
+
 func (m *CallStackNode) Size() (n int) {
 	if m == nil {
 		return 0
@@ -8826,6 +9015,21 @@ func (m *CallStackNode) Size() (n int) {
 		}
 	}
 	l = m.Frame.Size()
+	n += 1 + l + sovGenerated(uint64(l))
+	return n
+}
+
+func (m *CallStackSymbol) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.FrameType)
+	n += 1 + l + sovGenerated(uint64(l))
+	l = len(m.FunctionName)
+	n += 1 + l + sovGenerated(uint64(l))
+	l = len(m.SourceFile)
 	n += 1 + l + sovGenerated(uint64(l))
 	return n
 }
@@ -9076,6 +9280,15 @@ func (m *ContainerProfileContainer) Size() (n int) {
 			n += 1 + l + sovGenerated(uint64(l))
 		}
 	}
+	if len(m.CallStackSymbols) > 0 {
+		for k, v := range m.CallStackSymbols {
+			_ = k
+			_ = v
+			l = v.Size()
+			mapEntrySize := 1 + len(k) + sovGenerated(uint64(len(k))) + 1 + l + sovGenerated(uint64(l))
+			n += mapEntrySize + 1 + sovGenerated(uint64(mapEntrySize))
+		}
+	}
 	if len(m.Ingress) > 0 {
 		for _, e := range m.Ingress {
 			l = e.Size()
@@ -9169,6 +9382,15 @@ func (m *ContainerProfileSpec) Size() (n int) {
 		for _, e := range m.IdentifiedCallStacks {
 			l = e.Size()
 			n += 1 + l + sovGenerated(uint64(l))
+		}
+	}
+	if len(m.CallStackSymbols) > 0 {
+		for k, v := range m.CallStackSymbols {
+			_ = k
+			_ = v
+			l = v.Size()
+			mapEntrySize := 1 + len(k) + sovGenerated(uint64(len(k))) + 1 + l + sovGenerated(uint64(l))
+			n += mapEntrySize + 1 + sovGenerated(uint64(mapEntrySize))
 		}
 	}
 	l = m.LabelSelector.Size()
@@ -9666,6 +9888,10 @@ func (m *IdentifiedCallStack) Size() (n int) {
 	n += 1 + l + sovGenerated(uint64(l))
 	l = m.CallStack.Size()
 	n += 1 + l + sovGenerated(uint64(l))
+	if m.Context != nil {
+		l = m.Context.Size()
+		n += 1 + l + sovGenerated(uint64(l))
+	}
 	return n
 }
 
@@ -11942,6 +12168,20 @@ func (this *CallStack) String() string {
 	}, "")
 	return s
 }
+func (this *CallStackContext) String() string {
+	if this == nil {
+		return "nil"
+	}
+	s := strings.Join([]string{`&CallStackContext{`,
+		`Syscall:` + fmt.Sprintf("%v", this.Syscall) + `,`,
+		`Path:` + fmt.Sprintf("%v", this.Path) + `,`,
+		`OpenFlags:` + fmt.Sprintf("%v", this.OpenFlags) + `,`,
+		`NetProto:` + fmt.Sprintf("%v", this.NetProto) + `,`,
+		`Endpoint:` + fmt.Sprintf("%v", this.Endpoint) + `,`,
+		`}`,
+	}, "")
+	return s
+}
 func (this *CallStackNode) String() string {
 	if this == nil {
 		return "nil"
@@ -11954,6 +12194,18 @@ func (this *CallStackNode) String() string {
 	s := strings.Join([]string{`&CallStackNode{`,
 		`Children:` + repeatedStringForChildren + `,`,
 		`Frame:` + strings.Replace(strings.Replace(this.Frame.String(), "StackFrame", "StackFrame", 1), `&`, ``, 1) + `,`,
+		`}`,
+	}, "")
+	return s
+}
+func (this *CallStackSymbol) String() string {
+	if this == nil {
+		return "nil"
+	}
+	s := strings.Join([]string{`&CallStackSymbol{`,
+		`FrameType:` + fmt.Sprintf("%v", this.FrameType) + `,`,
+		`FunctionName:` + fmt.Sprintf("%v", this.FunctionName) + `,`,
+		`SourceFile:` + fmt.Sprintf("%v", this.SourceFile) + `,`,
 		`}`,
 	}, "")
 	return s
@@ -12177,6 +12429,16 @@ func (this *ContainerProfileContainer) String() string {
 		mapStringForPolicyByRuleId += fmt.Sprintf("%v: %v,", k, this.PolicyByRuleId[k])
 	}
 	mapStringForPolicyByRuleId += "}"
+	keysForCallStackSymbols := make([]string, 0, len(this.CallStackSymbols))
+	for k := range this.CallStackSymbols {
+		keysForCallStackSymbols = append(keysForCallStackSymbols, k)
+	}
+	sort.Strings(keysForCallStackSymbols)
+	mapStringForCallStackSymbols := "map[string]CallStackSymbol{"
+	for _, k := range keysForCallStackSymbols {
+		mapStringForCallStackSymbols += fmt.Sprintf("%v: %v,", k, this.CallStackSymbols[k])
+	}
+	mapStringForCallStackSymbols += "}"
 	s := strings.Join([]string{`&ContainerProfileContainer{`,
 		`Name:` + fmt.Sprintf("%v", this.Name) + `,`,
 		`Capabilities:` + fmt.Sprintf("%v", this.Capabilities) + `,`,
@@ -12189,6 +12451,7 @@ func (this *ContainerProfileContainer) String() string {
 		`ImageTag:` + fmt.Sprintf("%v", this.ImageTag) + `,`,
 		`PolicyByRuleId:` + mapStringForPolicyByRuleId + `,`,
 		`IdentifiedCallStacks:` + repeatedStringForIdentifiedCallStacks + `,`,
+		`CallStackSymbols:` + mapStringForCallStackSymbols + `,`,
 		`Ingress:` + repeatedStringForIngress + `,`,
 		`Egress:` + repeatedStringForEgress + `,`,
 		`}`,
@@ -12270,6 +12533,16 @@ func (this *ContainerProfileSpec) String() string {
 		mapStringForPolicyByRuleId += fmt.Sprintf("%v: %v,", k, this.PolicyByRuleId[k])
 	}
 	mapStringForPolicyByRuleId += "}"
+	keysForCallStackSymbols := make([]string, 0, len(this.CallStackSymbols))
+	for k := range this.CallStackSymbols {
+		keysForCallStackSymbols = append(keysForCallStackSymbols, k)
+	}
+	sort.Strings(keysForCallStackSymbols)
+	mapStringForCallStackSymbols := "map[string]CallStackSymbol{"
+	for _, k := range keysForCallStackSymbols {
+		mapStringForCallStackSymbols += fmt.Sprintf("%v: %v,", k, this.CallStackSymbols[k])
+	}
+	mapStringForCallStackSymbols += "}"
 	s := strings.Join([]string{`&ContainerProfileSpec{`,
 		`Architectures:` + fmt.Sprintf("%v", this.Architectures) + `,`,
 		`Capabilities:` + fmt.Sprintf("%v", this.Capabilities) + `,`,
@@ -12282,6 +12555,7 @@ func (this *ContainerProfileSpec) String() string {
 		`ImageTag:` + fmt.Sprintf("%v", this.ImageTag) + `,`,
 		`PolicyByRuleId:` + mapStringForPolicyByRuleId + `,`,
 		`IdentifiedCallStacks:` + repeatedStringForIdentifiedCallStacks + `,`,
+		`CallStackSymbols:` + mapStringForCallStackSymbols + `,`,
 		`LabelSelector:` + strings.Replace(strings.Replace(fmt.Sprintf("%v", this.LabelSelector), "LabelSelector", "v1.LabelSelector", 1), `&`, ``, 1) + `,`,
 		`Ingress:` + repeatedStringForIngress + `,`,
 		`Egress:` + repeatedStringForEgress + `,`,
@@ -12627,6 +12901,7 @@ func (this *IdentifiedCallStack) String() string {
 	s := strings.Join([]string{`&IdentifiedCallStack{`,
 		`CallID:` + fmt.Sprintf("%v", this.CallID) + `,`,
 		`CallStack:` + strings.Replace(strings.Replace(this.CallStack.String(), "CallStack", "CallStack", 1), `&`, ``, 1) + `,`,
+		`Context:` + strings.Replace(this.Context.String(), "CallStackContext", "CallStackContext", 1) + `,`,
 		`}`,
 	}, "")
 	return s
@@ -14878,6 +15153,216 @@ func (m *CallStack) Unmarshal(dAtA []byte) error {
 	}
 	return nil
 }
+func (m *CallStackContext) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowGenerated
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: CallStackContext: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: CallStackContext: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Syscall", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Syscall = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Path", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Path = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OpenFlags", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.OpenFlags = append(m.OpenFlags, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field NetProto", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.NetProto = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Endpoint", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Endpoint = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipGenerated(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
 func (m *CallStackNode) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -14973,6 +15458,152 @@ func (m *CallStackNode) Unmarshal(dAtA []byte) error {
 			if err := m.Frame.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipGenerated(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *CallStackSymbol) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowGenerated
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: CallStackSymbol: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: CallStackSymbol: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FrameType", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.FrameType = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FunctionName", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.FunctionName = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SourceFile", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.SourceFile = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -17157,6 +17788,135 @@ func (m *ContainerProfileContainer) Unmarshal(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 12:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CallStackSymbols", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.CallStackSymbols == nil {
+				m.CallStackSymbols = make(map[string]CallStackSymbol)
+			}
+			var mapkey string
+			mapvalue := &CallStackSymbol{}
+			for iNdEx < postIndex {
+				entryPreIndex := iNdEx
+				var wire uint64
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return ErrIntOverflowGenerated
+					}
+					if iNdEx >= l {
+						return io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					wire |= uint64(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+				fieldNum := int32(wire >> 3)
+				if fieldNum == 1 {
+					var stringLenmapkey uint64
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflowGenerated
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						stringLenmapkey |= uint64(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					intStringLenmapkey := int(stringLenmapkey)
+					if intStringLenmapkey < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					postStringIndexmapkey := iNdEx + intStringLenmapkey
+					if postStringIndexmapkey < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					if postStringIndexmapkey > l {
+						return io.ErrUnexpectedEOF
+					}
+					mapkey = string(dAtA[iNdEx:postStringIndexmapkey])
+					iNdEx = postStringIndexmapkey
+				} else if fieldNum == 2 {
+					var mapmsglen int
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflowGenerated
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						mapmsglen |= int(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					if mapmsglen < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					postmsgIndex := iNdEx + mapmsglen
+					if postmsgIndex < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					if postmsgIndex > l {
+						return io.ErrUnexpectedEOF
+					}
+					mapvalue = &CallStackSymbol{}
+					if err := mapvalue.Unmarshal(dAtA[iNdEx:postmsgIndex]); err != nil {
+						return err
+					}
+					iNdEx = postmsgIndex
+				} else {
+					iNdEx = entryPreIndex
+					skippy, err := skipGenerated(dAtA[iNdEx:])
+					if err != nil {
+						return err
+					}
+					if (skippy < 0) || (iNdEx+skippy) < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					if (iNdEx + skippy) > postIndex {
+						return io.ErrUnexpectedEOF
+					}
+					iNdEx += skippy
+				}
+			}
+			m.CallStackSymbols[mapkey] = *mapvalue
+			iNdEx = postIndex
 		case 102:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Ingress", wireType)
@@ -17849,6 +18609,135 @@ func (m *ContainerProfileSpec) Unmarshal(dAtA []byte) error {
 			if err := m.IdentifiedCallStacks[len(m.IdentifiedCallStacks)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
+			iNdEx = postIndex
+		case 12:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CallStackSymbols", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.CallStackSymbols == nil {
+				m.CallStackSymbols = make(map[string]CallStackSymbol)
+			}
+			var mapkey string
+			mapvalue := &CallStackSymbol{}
+			for iNdEx < postIndex {
+				entryPreIndex := iNdEx
+				var wire uint64
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return ErrIntOverflowGenerated
+					}
+					if iNdEx >= l {
+						return io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					wire |= uint64(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+				fieldNum := int32(wire >> 3)
+				if fieldNum == 1 {
+					var stringLenmapkey uint64
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflowGenerated
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						stringLenmapkey |= uint64(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					intStringLenmapkey := int(stringLenmapkey)
+					if intStringLenmapkey < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					postStringIndexmapkey := iNdEx + intStringLenmapkey
+					if postStringIndexmapkey < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					if postStringIndexmapkey > l {
+						return io.ErrUnexpectedEOF
+					}
+					mapkey = string(dAtA[iNdEx:postStringIndexmapkey])
+					iNdEx = postStringIndexmapkey
+				} else if fieldNum == 2 {
+					var mapmsglen int
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflowGenerated
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						mapmsglen |= int(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					if mapmsglen < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					postmsgIndex := iNdEx + mapmsglen
+					if postmsgIndex < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					if postmsgIndex > l {
+						return io.ErrUnexpectedEOF
+					}
+					mapvalue = &CallStackSymbol{}
+					if err := mapvalue.Unmarshal(dAtA[iNdEx:postmsgIndex]); err != nil {
+						return err
+					}
+					iNdEx = postmsgIndex
+				} else {
+					iNdEx = entryPreIndex
+					skippy, err := skipGenerated(dAtA[iNdEx:])
+					if err != nil {
+						return err
+					}
+					if (skippy < 0) || (iNdEx+skippy) < 0 {
+						return ErrInvalidLengthGenerated
+					}
+					if (iNdEx + skippy) > postIndex {
+						return io.ErrUnexpectedEOF
+					}
+					iNdEx += skippy
+				}
+			}
+			m.CallStackSymbols[mapkey] = *mapvalue
 			iNdEx = postIndex
 		case 101:
 			if wireType != 2 {
@@ -21798,6 +22687,42 @@ func (m *IdentifiedCallStack) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if err := m.CallStack.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Context", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenerated
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenerated
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Context == nil {
+				m.Context = &CallStackContext{}
+			}
+			if err := m.Context.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex

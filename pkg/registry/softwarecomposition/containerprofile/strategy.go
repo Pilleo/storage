@@ -3,6 +3,8 @@ package containerprofile
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"sort"
 
 	"github.com/kubescape/go-logger"
 	logHelpers "github.com/kubescape/go-logger/helpers"
@@ -112,6 +114,7 @@ func (ContainerProfileStrategy) Validate(_ context.Context, obj runtime.Object) 
 	allErrors = append(allErrors, utils.ValidateProfileScopeAnnotations(cp.Annotations)...)
 
 	allErrors = append(allErrors, validateNetworkProfileEntries(&cp.Spec)...)
+	allErrors = append(allErrors, validateCallStackEntries(&cp.Spec)...)
 
 	return allErrors
 }
@@ -217,8 +220,175 @@ func (ContainerProfileStrategy) ValidateUpdate(_ context.Context, obj, _ runtime
 	allErrors = append(allErrors, utils.ValidateProfileScopeAnnotations(cp.Annotations)...)
 
 	allErrors = append(allErrors, validateNetworkProfileEntries(&cp.Spec)...)
+	allErrors = append(allErrors, validateCallStackEntries(&cp.Spec)...)
 
 	return allErrors
+}
+
+var validFrameTypeRe = regexp.MustCompile(`^[a-z0-9_-]+$`)
+
+const (
+	maxSymbolKeyLen     = 256
+	maxFunctionNameLen  = 1024
+	maxSourceFileLen    = 1024
+	maxFrameTypeLen     = 64
+	maxContextSyscall   = 64
+	maxContextPath      = 4096
+	maxContextNetProto  = 32
+	maxContextEndpoint  = 1024
+	maxContextOpenFlags = 32
+	maxOpenFlagLen      = 64
+	maxCallIDLen        = 256
+	maxCallStackDepth   = 256
+	maxCallStackNodes   = 4096
+	maxFileIDLen        = 256
+	maxLinenoLen        = 64
+)
+
+// validateCallStackEntries validates CallStackSymbols and CallStackContext
+// fields on the flat spec and every container subtype group.
+func validateCallStackEntries(spec *softwarecomposition.ContainerProfileSpec) field.ErrorList {
+	var errs field.ErrorList
+	specPath := field.NewPath("spec")
+	errs = append(errs, validateCallStackSymbolsMap(specPath.Child("callStackSymbols"), spec.CallStackSymbols)...)
+	errs = append(errs, validateCallStackContexts(specPath.Child("identifiedCallStacks"), spec.IdentifiedCallStacks)...)
+	groups := []struct {
+		name  string
+		items []softwarecomposition.ContainerProfileContainer
+	}{
+		{name: "containers", items: spec.Containers},
+		{name: "initContainers", items: spec.InitContainers},
+		{name: "ephemeralContainers", items: spec.EphemeralContainers},
+	}
+	for _, g := range groups {
+		groupPath := specPath.Child(g.name)
+		for ci, c := range g.items {
+			errs = append(errs, validateCallStackSymbolsMap(groupPath.Index(ci).Child("callStackSymbols"), c.CallStackSymbols)...)
+			errs = append(errs, validateCallStackContexts(groupPath.Index(ci).Child("identifiedCallStacks"), c.IdentifiedCallStacks)...)
+		}
+	}
+	return errs
+}
+
+func validateCallStackSymbolsMap(p *field.Path, symbols map[string]softwarecomposition.CallStackSymbol) field.ErrorList {
+	var errs field.ErrorList
+	if len(symbols) > softwarecomposition.MaxCallStackSymbols {
+		errs = append(errs, field.TooMany(p, len(symbols), softwarecomposition.MaxCallStackSymbols))
+	}
+	keys := make([]string, 0, len(symbols))
+	for k := range symbols {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		sym := symbols[k]
+		if k == "" {
+			errs = append(errs, field.Invalid(p.Key(""), "", "callStackSymbols key must not be empty"))
+			continue
+		}
+		kp := p.Key(k)
+		if len(k) > maxSymbolKeyLen {
+			errs = append(errs, field.TooLong(kp, k, maxSymbolKeyLen))
+		}
+		if len(sym.FunctionName) > maxFunctionNameLen {
+			errs = append(errs, field.TooLong(kp.Child("functionName"), sym.FunctionName, maxFunctionNameLen))
+		}
+		if len(sym.SourceFile) > maxSourceFileLen {
+			errs = append(errs, field.TooLong(kp.Child("sourceFile"), sym.SourceFile, maxSourceFileLen))
+		}
+		if len(sym.FrameType) > maxFrameTypeLen {
+			errs = append(errs, field.TooLong(kp.Child("frameType"), sym.FrameType, maxFrameTypeLen))
+		} else if sym.FrameType != "" && !validFrameTypeRe.MatchString(sym.FrameType) {
+			errs = append(errs, field.Invalid(kp.Child("frameType"), sym.FrameType, "frameType must match ^[a-z0-9_-]+$"))
+		}
+	}
+	return errs
+}
+
+func validateCallStackNodeTree(p *field.Path, root softwarecomposition.CallStackNode) field.ErrorList {
+	var errs field.ErrorList
+	nodes := 0
+	depthReported := false
+	nodesReported := false
+	var walk func(np *field.Path, n softwarecomposition.CallStackNode, depth int)
+	walk = func(np *field.Path, n softwarecomposition.CallStackNode, depth int) {
+		if depthReported || nodesReported {
+			return
+		}
+		nodes++
+		if nodes > maxCallStackNodes {
+			errs = append(errs, field.TooMany(p, nodes, maxCallStackNodes))
+			nodesReported = true
+			return
+		}
+		if depth > maxCallStackDepth {
+			errs = append(errs, field.Invalid(np, depth, "callStack depth must not exceed 256"))
+			depthReported = true
+			return
+		}
+		if len(n.Frame.FileID) > maxFileIDLen {
+			errs = append(errs, field.TooLong(np.Child("frame").Child("fileID"), n.Frame.FileID, maxFileIDLen))
+		}
+		if len(n.Frame.Lineno) > maxLinenoLen {
+			errs = append(errs, field.TooLong(np.Child("frame").Child("lineno"), n.Frame.Lineno, maxLinenoLen))
+		}
+		childrenPath := np.Child("children")
+		for ci, child := range n.Children {
+			walk(childrenPath.Index(ci), child, depth+1)
+			if depthReported || nodesReported {
+				return
+			}
+		}
+	}
+	walk(p, root, 0)
+	return errs
+}
+
+func validateCallStackContexts(p *field.Path, stacks []softwarecomposition.IdentifiedCallStack) field.ErrorList {
+	var errs field.ErrorList
+	for i, s := range stacks {
+		sp := p.Index(i)
+		if len(s.CallID) > maxCallIDLen {
+			errs = append(errs, field.TooLong(sp.Child("callID"), string(s.CallID), maxCallIDLen))
+		}
+		errs = append(errs, validateCallStackNodeTree(sp.Child("callStack").Child("root"), s.CallStack.Root)...)
+		ctx := s.Context
+		if ctx == nil {
+			continue
+		}
+		cp := sp.Child("context")
+		if len(ctx.Syscall) > maxContextSyscall {
+			errs = append(errs, field.TooLong(cp.Child("syscall"), ctx.Syscall, maxContextSyscall))
+		}
+		if len(ctx.Path) > maxContextPath {
+			errs = append(errs, field.TooLong(cp.Child("path"), ctx.Path, maxContextPath))
+		}
+		if len(ctx.NetProto) > maxContextNetProto {
+			errs = append(errs, field.TooLong(cp.Child("netProto"), ctx.NetProto, maxContextNetProto))
+		}
+		if len(ctx.Endpoint) > maxContextEndpoint {
+			errs = append(errs, field.TooLong(cp.Child("endpoint"), ctx.Endpoint, maxContextEndpoint))
+		}
+		if len(ctx.OpenFlags) > maxContextOpenFlags {
+			errs = append(errs, field.TooMany(cp.Child("openFlags"), len(ctx.OpenFlags), maxContextOpenFlags))
+		}
+		seenFlags := make(map[string]struct{}, len(ctx.OpenFlags))
+		for fi, flag := range ctx.OpenFlags {
+			fp := cp.Child("openFlags").Index(fi)
+			if flag == "" {
+				errs = append(errs, field.Invalid(fp, flag, "openFlags entry must not be empty"))
+				continue
+			}
+			if len(flag) > maxOpenFlagLen {
+				errs = append(errs, field.TooLong(fp, flag, maxOpenFlagLen))
+			}
+			if _, dup := seenFlags[flag]; dup {
+				errs = append(errs, field.Duplicate(fp, flag))
+			}
+			seenFlags[flag] = struct{}{}
+		}
+	}
+	return errs
 }
 
 // WarningsOnUpdate returns warnings for the given update.

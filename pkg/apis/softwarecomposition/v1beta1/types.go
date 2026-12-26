@@ -201,9 +201,54 @@ type OpenCalls struct {
 
 type CallID string
 
+const (
+	// MaxCallStackSymbols bounds the number of entries retained in CallStackSymbols per container profile.
+	MaxCallStackSymbols = 2048
+	// MaxContextsPerCallID bounds the number of distinct CallStackContext entries retained per CallID.
+	MaxContextsPerCallID = 64
+)
+
+// CallStackSymbol holds runtime-agnostic symbolication metadata for a stack frame
+// referenced by a StackFrame.FileID key (e.g., "sym:<32-hex>").
+// Line numbers belong in StackFrame.Lineno.
+type CallStackSymbol struct {
+	// FrameType identifies the runtime or frame kind.
+	// Canonical values: "native", "hotspot", "python", "go", "v8", "php", "ruby", "perl", "dotnet", "beam".
+	// +optional
+	FrameType string `json:"frameType,omitempty" protobuf:"bytes,1,opt,name=frameType"`
+	// FunctionName is the resolved function or method name (e.g., "com.example.ConfigReader.readConfig").
+	// +optional
+	FunctionName string `json:"functionName,omitempty" protobuf:"bytes,2,opt,name=functionName"`
+	// SourceFile is the source file name or relative path (e.g., "ConfigReader.java").
+	// +optional
+	SourceFile string `json:"sourceFile,omitempty" protobuf:"bytes,3,opt,name=sourceFile"`
+}
+
+// CallStackContext describes the runtime syscall/resource context observed when a call stack fired.
+type CallStackContext struct {
+	// Syscall is the syscall name associated with this call stack observation.
+	// +optional
+	Syscall string `json:"syscall,omitempty" protobuf:"bytes,1,opt,name=syscall"`
+	// Path is the filesystem path accessed by the syscall.
+	// +optional
+	Path string `json:"path,omitempty" protobuf:"bytes,2,opt,name=path"`
+	// OpenFlags is the deduplicated, sorted set of open flags (e.g., "O_RDONLY", "O_CLOEXEC").
+	// +optional
+	// +listType=set
+	OpenFlags []string `json:"openFlags,omitempty" protobuf:"bytes,3,rep,name=openFlags"`
+	// NetProto is the network protocol (e.g., "tcp", "udp").
+	// +optional
+	NetProto string `json:"netProto,omitempty" protobuf:"bytes,4,opt,name=netProto"`
+	// Endpoint is the network endpoint in "host:port" or "[ipv6]:port" grammar.
+	// +optional
+	Endpoint string `json:"endpoint,omitempty" protobuf:"bytes,5,opt,name=endpoint"`
+}
+
 type IdentifiedCallStack struct {
 	CallID    CallID    `json:"callID" protobuf:"bytes,1,opt,name=callID"`
 	CallStack CallStack `json:"callStack" protobuf:"bytes,2,opt,name=callStack"`
+	// +optional
+	Context *CallStackContext `json:"context,omitempty" protobuf:"bytes,3,opt,name=context"`
 }
 
 type StackFrame struct {
@@ -251,6 +296,9 @@ type ContainerProfileSpec struct {
 	// +patchMergeKey=ruleId
 	PolicyByRuleId       map[string]RulePolicy `json:"rulePolicies" protobuf:"bytes,10,rep,name=rulePolicies" patchStrategy:"merge" patchMergeKey:"ruleId"`
 	IdentifiedCallStacks []IdentifiedCallStack `json:"identifiedCallStacks" protobuf:"bytes,11,rep,name=identifiedCallStacks"`
+	// CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+	// +optional
+	CallStackSymbols map[string]CallStackSymbol `json:"callStackSymbols,omitempty" protobuf:"bytes,12,rep,name=callStackSymbols"`
 	// WARNING report the network fields here, increment proto IDs by 100
 	metav1.LabelSelector `json:",inline" protobuf:"bytes,101,opt,name=labelSelector"`
 	Ingress              []NetworkNeighbor `json:"ingress" protobuf:"bytes,102,rep,name=ingress"`
@@ -293,6 +341,9 @@ type ContainerProfileContainer struct {
 	// +patchMergeKey=ruleId
 	PolicyByRuleId       map[string]RulePolicy `json:"rulePolicies,omitempty" protobuf:"bytes,10,rep,name=rulePolicies" patchStrategy:"merge" patchMergeKey:"ruleId"`
 	IdentifiedCallStacks []IdentifiedCallStack `json:"identifiedCallStacks,omitempty" protobuf:"bytes,11,rep,name=identifiedCallStacks"`
+	// CallStackSymbols maps frame keys (e.g., "sym:<32-hex>") to runtime-agnostic symbol metadata.
+	// +optional
+	CallStackSymbols map[string]CallStackSymbol `json:"callStackSymbols,omitempty" protobuf:"bytes,12,rep,name=callStackSymbols"`
 	// WARNING report the network fields here, increment proto IDs by 100
 	Ingress []NetworkNeighbor `json:"ingress,omitempty" protobuf:"bytes,102,rep,name=ingress"`
 	Egress  []NetworkNeighbor `json:"egress,omitempty" protobuf:"bytes,103,rep,name=egress"`
